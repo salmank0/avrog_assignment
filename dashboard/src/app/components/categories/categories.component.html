@@ -1,0 +1,100 @@
+<div class="page-header">
+  <div>
+    <h1>Category Management</h1>
+    <p class="subtitle">Efficiently organize products into categories</p>
+  </div>
+  <button class="btn btn-primary" (click)="openAddModal()">
+    <span>+ Add Category</span>
+  </button>
+</div>
+
+<!-- Alert Banners -->
+<div *ngIf="successMessage" class="alert-banner alert-success">
+  <span>{{ successMessage }}</span>
+</div>
+
+<div *ngIf="errorMessage" class="alert-banner alert-danger">
+  <span>{{ errorMessage }}</span>
+</div>
+
+<!-- Categories Table -->
+<div class="glass-panel mt-20">
+  <div *ngIf="loading" class="table-loading">
+    <div class="spinner"></div>
+    <p>Loading categories...</p>
+  </div>
+
+  <div *ngIf="!loading && categories.length === 0" class="empty-state">
+    <span>🏷️</span>
+    <h3>No Categories Found</h3>
+    <p>Get started by creating your first product category.</p>
+    <button class="btn btn-primary btn-sm mt-10" (click)="openAddModal()">Create Category</button>
+  </div>
+
+  <div class="table-container" *ngIf="!loading && categories.length > 0">
+    <table class="custom-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Unique ID</th>
+          <th>Name</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let cat of categories">
+          <td>{{ cat.id }}</td>
+          <td>
+            <code class="code-badge">{{ cat.uniqueId }}</code>
+          </td>
+          <td>{{ cat.name }}</td>
+          <td style="text-align: right;">
+            <div class="action-buttons">
+              <button class="btn btn-secondary btn-icon" (click)="openEditModal(cat)" title="Edit">
+                ✏️
+              </button>
+              <button class="btn btn-danger btn-icon" (click)="deleteCategory(cat)" title="Delete">
+                🗑️
+              </button>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Form -->
+<div class="modal-overlay" *ngIf="showModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>{{ modalTitle }}</h2>
+      <button class="close-btn" (click)="closeModal()">×</button>
+    </div>
+    
+    <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
+      <div class="form-group">
+        <label for="categoryName" class="form-label">Category Name</label>
+        <input 
+          type="text" 
+          id="categoryName" 
+          formControlName="name" 
+          class="form-control" 
+          placeholder="e.g. Electronics, Home Goods"
+          [class.is-invalid]="categoryForm.get('name')?.touched && categoryForm.get('name')?.invalid"
+        />
+        <div *ngIf="categoryForm.get('name')?.touched && categoryForm.get('name')?.invalid" class="validation-error">
+          <span *ngIf="categoryForm.get('name')?.errors?.['required']">Category name is required.</span>
+          <span *ngIf="categoryForm.get('name')?.errors?.['minlength']">Name must be at least 2 characters.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="categoryForm.invalid">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

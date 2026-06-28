@@ -1,0 +1,53 @@
+<div class="dashboard-container" [class.sidebar-collapsed]="!sidebarOpen">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-logo">▲</span>
+      <span class="brand-text">Arvog Portal</span>
+    </div>
+    
+    <nav class="sidebar-nav">
+      <a routerLink="/dashboard/products" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">📦</span>
+        <span class="nav-label">Products</span>
+      </a>
+      
+      <a routerLink="/dashboard/categories" routerLinkActive="active" class="nav-item">
+        <span class="nav-icon">🏷️</span>
+        <span class="nav-label">Categories</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer" *ngIf="currentUser">
+      <div class="user-avatar">
+        {{ currentUser.email.charAt(0).toUpperCase() }}
+      </div>
+      <div class="user-info">
+        <div class="user-email" title="{{ currentUser.email }}">{{ currentUser.email }}</div>
+        <div class="user-role">Administrator</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-content">
+    <!-- Header -->
+    <header class="top-bar">
+      <button class="toggle-btn" (click)="toggleSidebar()">
+        ☰
+      </button>
+      
+      <div class="header-actions">
+        <button class="btn btn-secondary btn-logout" (click)="logout()">
+          <span>Logout</span>
+          <span>🚪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Page Content Router Outlet -->
+    <main class="page-body">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,298 @@
+<div class="page-header">
+  <div>
+    <h1>Product Inventory</h1>
+    <p class="subtitle">Search, manage, and bulk upload your catalog items</p>
+  </div>
+  
+  <div class="header-actions">
+    <button class="btn btn-secondary" (click)="downloadReport()" [disabled]="downloadingReport">
+      <span *ngIf="downloadingReport" class="spinner"></span>
+      <span>{{ downloadingReport ? 'Exporting...' : '📥 Export CSV' }}</span>
+    </button>
+    <button class="btn btn-primary" (click)="openAddModal()">
+      <span>+ Add Product</span>
+    </button>
+  </div>
+</div>
+
+<!-- Alert Notifications -->
+<div *ngIf="successMessage" class="alert-banner alert-success">
+  <span>{{ successMessage }}</span>
+</div>
+
+<div *ngIf="errorMessage" class="alert-banner alert-danger">
+  <span>{{ errorMessage }}</span>
+</div>
+
+<div class="main-dashboard-grid">
+  <!-- Left Side: Product List -->
+  <div class="list-section">
+    <!-- Filter Toolbar -->
+    <div class="toolbar glass-panel">
+      <form (ngSubmit)="onSearch()" class="search-form">
+        <input 
+          type="text" 
+          [(ngModel)]="search" 
+          name="search" 
+          class="form-control toolbar-search" 
+          placeholder="Search by product or category..."
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <button type="button" class="btn btn-secondary btn-sm" (click)="clearSearch()" *ngIf="search">Clear</button>
+      </form>
+
+      <div class="toolbar-actions">
+        <button class="btn btn-secondary btn-sm" (click)="togglePriceSort()">
+          <span>Sort Price</span>
+          <span>{{ sortOrder === 'ASC' ? '▲' : '▼' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="glass-panel mt-20">
+      <div *ngIf="loadingProducts" class="table-loading">
+        <div class="spinner"></div>
+        <p>Loading products...</p>
+      </div>
+
+      <div *ngIf="!loadingProducts && products.length === 0" class="empty-state">
+        <span>📦</span>
+        <h3>No Products Found</h3>
+        <p>Try refining your search or add a new product to begin.</p>
+      </div>
+
+      <div class="table-container" *ngIf="!loadingProducts && products.length > 0">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Name</th>
+              <th>Price</th>
+              <th>Category</th>
+              <th>Unique ID</th>
+              <th style="text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let prod of products">
+              <td>
+                <div class="product-img-wrapper">
+                  <img 
+                    *ngIf="prod.image" 
+                    [src]="'http://localhost:5000' + prod.image" 
+                    class="product-thumbnail" 
+                    alt="product image"
+                  />
+                  <div *ngIf="!prod.image" class="product-thumbnail-placeholder">
+                    🖼️
+                  </div>
+                </div>
+              </td>
+              <td class="font-semibold text-white">{{ prod.name }}</td>
+              <td>${{ prod.price | number:'1.2-2' }}</td>
+              <td>
+                <span class="category-pill">{{ prod.category?.name || 'Uncategorized' }}</span>
+              </td>
+              <td>
+                <code class="code-badge">{{ prod.uniqueId }}</code>
+              </td>
+              <td style="text-align: right;">
+                <div class="action-buttons">
+                  <button class="btn btn-secondary btn-icon" (click)="openEditModal(prod)" title="Edit">
+                    ✏️
+                  </button>
+                  <button class="btn btn-danger btn-icon" (click)="deleteProduct(prod)" title="Delete">
+                    🗑️
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div class="pagination-controls" *ngIf="!loadingProducts && products.length > 0">
+        <div class="page-size-selector">
+          <span>Items per page:</span>
+          <select [(ngModel)]="limit" (change)="onLimitChange()">
+            <option [value]="5">5</option>
+            <option [value]="10">10</option>
+            <option [value]="25">25</option>
+            <option [value]="50">50</option>
+          </select>
+        </div>
+
+        <div class="page-info">
+          Page {{ currentPage }} of {{ totalPages }} (Total: {{ totalItems }} items)
+        </div>
+
+        <div class="pagination-buttons">
+          <button 
+            class="btn btn-secondary btn-sm" 
+            [disabled]="currentPage === 1" 
+            (click)="goToPage(currentPage - 1)"
+          >
+            ◀ Prev
+          </button>
+          <button 
+            class="btn btn-secondary btn-sm" 
+            [disabled]="currentPage === totalPages" 
+            (click)="goToPage(currentPage + 1)"
+          >
+            Next ▶
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Side: Bulk Upload Panel -->
+  <div class="upload-section">
+    <div class="glass-panel">
+      <h2>Bulk Import Products</h2>
+      <p class="subtitle">Upload product catalogs using a CSV file without timeout issues.</p>
+      
+      <div class="csv-upload-zone mt-20">
+        <label for="csvFileInput" class="csv-drop-box">
+          <span class="box-icon">📊</span>
+          <span class="box-text" *ngIf="!selectedCsvFile">Click to select CSV File</span>
+          <span class="box-text filename" *ngIf="selectedCsvFile">{{ selectedCsvFile.name }}</span>
+          <input 
+            type="file" 
+            id="csvFileInput" 
+            accept=".csv" 
+            (change)="onCsvSelected($event)" 
+            style="display: none;"
+          />
+        </label>
+        
+        <button 
+          class="btn btn-primary w-full mt-10" 
+          [disabled]="!selectedCsvFile || uploadingCsv"
+          (click)="uploadCsv()"
+        >
+          <span *ngIf="uploadingCsv" class="spinner"></span>
+          <span>{{ uploadingCsv ? 'Importing...' : 'Upload CSV' }}</span>
+        </button>
+      </div>
+
+      <!-- Realtime Bulk Job Progress Tracking -->
+      <div class="bulk-progress-card mt-20" *ngIf="uploadStatus">
+        <div class="status-header">
+          <h3>Job: <span class="badge" [class.badge-success]="uploadStatus.status === 'COMPLETED'" [class.badge-warning]="uploadStatus.status === 'PROCESSING' || uploadStatus.status === 'PENDING'">{{ uploadStatus.status }}</span></h3>
+          <span class="progress-details">{{ uploadStatus.processedRecords }} / {{ uploadStatus.totalRecords }} rows</span>
+        </div>
+
+        <!-- Custom Progress Bar -->
+        <div class="progress-track">
+          <div class="progress-fill" [style.width.%]="uploadStatus.progressPercent"></div>
+        </div>
+        <div class="progress-pct">{{ uploadStatus.progressPercent }}% Complete</div>
+
+        <!-- Bulk Job Error Lists -->
+        <div class="error-container mt-15" *ngIf="uploadStatus.errors && uploadStatus.errors.length > 0">
+          <h4>Import Warnings ({{ uploadStatus.errors.length }})</h4>
+          <div class="error-list">
+            <div class="error-row" *ngFor="let err of uploadStatus.errors">
+              <span class="error-badge">Row {{ err.row }}</span>
+              <p class="error-msg">{{ err.message }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Product Modal Dialog -->
+<div class="modal-overlay" *ngIf="showProductModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>{{ productModalTitle }}</h2>
+      <button class="close-btn" (click)="closeProductModal()">×</button>
+    </div>
+    
+    <form [formGroup]="productForm" (ngSubmit)="saveProduct()">
+      <div class="form-group">
+        <label for="prodName" class="form-label">Product Name</label>
+        <input 
+          type="text" 
+          id="prodName" 
+          formControlName="name" 
+          class="form-control" 
+          placeholder="e.g. Wireless Headphones"
+          [class.is-invalid]="productForm.get('name')?.touched && productForm.get('name')?.invalid"
+        />
+        <div *ngIf="productForm.get('name')?.touched && productForm.get('name')?.invalid" class="validation-error">
+          <span *ngIf="productForm.get('name')?.errors?.['required']">Product name is required.</span>
+          <span *ngIf="productForm.get('name')?.errors?.['minlength']">Name must be at least 2 characters.</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="prodPrice" class="form-label">Price ($)</label>
+        <input 
+          type="number" 
+          id="prodPrice" 
+          formControlName="price" 
+          class="form-control" 
+          placeholder="0.00" 
+          step="0.01"
+          [class.is-invalid]="productForm.get('price')?.touched && productForm.get('price')?.invalid"
+        />
+        <div *ngIf="productForm.get('price')?.touched && productForm.get('price')?.invalid" class="validation-error">
+          <span *ngIf="productForm.get('price')?.errors?.['required']">Price is required.</span>
+          <span *ngIf="productForm.get('price')?.errors?.['min']">Price must be greater than 0.</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="prodCategory" class="form-label">Category</label>
+        <select 
+          id="prodCategory" 
+          formControlName="categoryId" 
+          class="form-control"
+          [class.is-invalid]="productForm.get('categoryId')?.touched && productForm.get('categoryId')?.invalid"
+        >
+          <option value="" disabled>-- Select a Category --</option>
+          <option *ngFor="let cat of categories" [value]="cat.id">{{ cat.name }}</option>
+        </select>
+        <div *ngIf="productForm.get('categoryId')?.touched && productForm.get('categoryId')?.invalid" class="validation-error">
+          <span *ngIf="productForm.get('categoryId')?.errors?.['required']">Category is required.</span>
+        </div>
+      </div>
+
+      <!-- Image selector and preview -->
+      <div class="form-group">
+        <label class="form-label">Product Image</label>
+        <div class="image-upload-wrapper">
+          <div class="image-preview-box" *ngIf="imagePreviewUrl">
+            <img [src]="imagePreviewUrl" alt="Preview" />
+          </div>
+          <div class="image-select-control">
+            <input 
+              type="file" 
+              accept="image/*" 
+              (change)="onImageSelected($event)" 
+              class="hidden-input" 
+              id="productImageInput"
+            />
+            <label for="productImageInput" class="btn btn-secondary btn-sm">
+              📷 Choose Image
+            </label>
+            <span class="file-info" *ngIf="selectedImageFile">{{ selectedImageFile.name }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeProductModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="productForm.invalid">
+          Save Changes
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
